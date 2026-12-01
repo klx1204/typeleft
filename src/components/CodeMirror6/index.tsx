@@ -12,7 +12,7 @@ import {
   crosshairCursor,
   highlightActiveLine,
 } from '@codemirror/view';
-import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands';
+import { defaultKeymap, history, historyKeymap, indentWithTab, undo, redo } from '@codemirror/commands';
 import { markdown, markdownLanguage } from '@codemirror/lang-markdown';
 import { languages } from '@codemirror/language-data';
 import { syntaxHighlighting, defaultHighlightStyle, bracketMatching, indentOnInput } from '@codemirror/language';
@@ -176,6 +176,27 @@ const CodeMirror6: React.FC<ICodeMirror6> = (props) => {
     if (text) remote.setClipboard({ type: 'text', data: text }).catch(() => {});
   }), []);
 
+  useEffect(() => transport.addListener('Undo', () => {
+    const view = viewRef.current;
+    if (!view) return;
+    undo(view);
+    view.focus();
+  }), []);
+
+  useEffect(() => transport.addListener('Redo', () => {
+    const view = viewRef.current;
+    if (!view) return;
+    redo(view);
+    view.focus();
+  }), []);
+
+  useEffect(() => transport.addListener('SelectAll', () => {
+    const view = viewRef.current;
+    if (!view) return;
+    view.dispatch({ selection: { anchor: 0, head: view.state.doc.length } });
+    view.focus();
+  }), []);
+
   useEffect(() => transport.addListener<{ line: number }>('GoToLine', ({ line }) => {
     const view = viewRef.current;
     if (!view) return;
@@ -211,6 +232,19 @@ const CodeMirror6: React.FC<ICodeMirror6> = (props) => {
   }), []);
 
   useEffect(() => transport.addListener('Paste', async () => {
+    const text = await remote.getClipboardText().catch(() => null);
+    if (!text) return;
+    const view = viewRef.current;
+    if (!view) return;
+    const range = view.state.selection.main;
+    view.dispatch({
+      changes: { from: range.from, to: range.to, insert: text },
+      selection: { anchor: range.from + text.length },
+    });
+    view.focus();
+  }), []);
+
+  useEffect(() => transport.addListener('PastePlain', async () => {
     const text = await remote.getClipboardText().catch(() => null);
     if (!text) return;
     const view = viewRef.current;

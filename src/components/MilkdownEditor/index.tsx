@@ -31,7 +31,9 @@ import { getMarkdown, replaceAll, callCommand } from '@milkdown/kit/utils';
 import { Plugin, PluginKey, NodeSelection, Selection, TextSelection } from '@milkdown/kit/prose/state';
 import { toggleMark } from '@milkdown/kit/prose/commands';
 import {
+  addRowBefore,
   addRowAfter,
+  addColumnBefore,
   addColumnAfter,
   deleteRow,
   deleteColumn,
@@ -873,6 +875,10 @@ const MilkdownEditor: React.FC<IMilkdownEditor> = (props) => {
       openLinkPopover();
       return;
     }
+    if (type === 'unlink') {
+      removeLink();
+      return;
+    }
     if (type === 'clear') {
       withView((view) => {
         const { state } = view;
@@ -889,7 +895,7 @@ const MilkdownEditor: React.FC<IMilkdownEditor> = (props) => {
     }
     const command = commands[type];
     if (command) run(command);
-  }), [run, withView, openLinkPopover]);
+  }), [run, withView, openLinkPopover, removeLink]);
 
   useEffect(() => transport.addListener<string>('UpdateParagraph', (type) => {
     if (type.startsWith('heading ')) {
@@ -913,7 +919,9 @@ const MilkdownEditor: React.FC<IMilkdownEditor> = (props) => {
     if (pos === 'hr') run(insertHrCommand);
     if (pos === 'pagebreak') insertPageBreak();
     if (pos === 'toc') insertToc();
-  }), [run, insertPageBreak, insertToc]);
+    if (pos === 'footnote') insertFootnote();
+    if (pos === 'emoji') openEmojiPicker();
+  }), [run, insertPageBreak, insertToc, insertFootnote, openEmojiPicker]);
 
   useEffect(() => transport.addListener('InsertImage', (arg: any) => {
     if (arg && typeof arg === 'string') {
@@ -999,6 +1007,15 @@ const MilkdownEditor: React.FC<IMilkdownEditor> = (props) => {
       console.error('[Milkdown] clipboard image paste failed', err);
     }
   }), [run, withView]);
+
+  useEffect(() => transport.addListener('PastePlain', async () => {
+    const text = await remote.getClipboardText().catch(() => null);
+    if (!text) return;
+    withView((view) => {
+      view.dispatch(view.state.tr.insertText(text).scrollIntoView());
+      view.focus();
+    });
+  }), [withView]);
 
   const copySelection = useCallback((cut: boolean, forcedFormat?: string) => {
     const view = getView();
@@ -1304,6 +1321,27 @@ const MilkdownEditor: React.FC<IMilkdownEditor> = (props) => {
       view.focus();
     });
   }, [withView]);
+
+  useEffect(() => transport.addListener<string>('TableCommand', (action) => {
+    const commands: Record<string, any> = {
+      'row-before': addRowBefore,
+      'row-after': addRowAfter,
+      'col-before': addColumnBefore,
+      'col-after': addColumnAfter,
+      'delete-row': deleteRow,
+      'delete-col': deleteColumn,
+      'delete-table': deleteTable,
+      'align-left': setCellAttr('alignment', 'left'),
+      'align-center': setCellAttr('alignment', 'center'),
+      'align-right': setCellAttr('alignment', 'right'),
+    };
+    const command = commands[action];
+    if (!command) return;
+    withView((view) => {
+      command(view.state, view.dispatch);
+      view.focus();
+    });
+  }), [withView]);
 
   // Slash menu commands.
   useEffect(() => {

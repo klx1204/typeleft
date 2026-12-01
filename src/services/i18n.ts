@@ -12,6 +12,9 @@ const KEYS = [
     'Save As...', 'Import HTML...', 'Export HTML...', 'Print...', 'Close Window', 'New Window', 'Settings...',
 
     'Undo', 'Redo', 'Cut', 'Copy', 'Paste', 'Select All', 'Find...', 'Replace...',
+    'Copy as Markdown', 'Paste as Plain Text', 'Open Link', 'Copy Link', 'Edit Link', 'Insert',
+    'Open Image', 'Copy Image Path',
+    'Add Row Above', 'Add Row Below', 'Add Column Left', 'Add Column Right',
 
     'Bold', 'Italic', 'Code', 'Inline Code', 'Strikethrough', 'Link', 'Insert Link', 'Image',
     'Insert Image', 'Clear Format',

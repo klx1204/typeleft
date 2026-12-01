@@ -6,7 +6,7 @@ import SettingsPage from 'components/SettingsPage';
 import CommandPalette from 'components/CommandPalette';
 import ExportDialog from 'components/ExportDialog';
 import ImageConfigDialog from 'components/ImageConfigDialog';
-import SelectionSearchMenu from 'components/SelectionSearchMenu';
+import EditorContextMenu from 'components/EditorContextMenu';
 import FolderSearch from 'components/FolderSearch';
 import { applyCustomTheme, getCustomTheme } from 'services/customTheme';
 import { initZoom, installZoomWheel, zoomIn, zoomOut, zoomReset } from 'services/zoom';
@@ -19,7 +19,11 @@ import 'services/scrollbar'
 import 'services/localization'
 import './App.scss';
 
-document.oncontextmenu = () => false;
+document.oncontextmenu = (event) => {
+  const target = event.target as HTMLElement | null;
+  // Keep the webview's native menu for form fields in settings and dialogs.
+  return !!target?.closest('input, textarea, select');
+};
 
 window.onerror = (msg, source, line, col, error) => {
   remote.unhandledException({ message: `[window.onerror] ${msg} at ${source}:${line}:${col}\n${error?.stack || ''}` });
@@ -165,7 +169,7 @@ function App() {
       <CommandPalette open={commandPaletteOpen} onClose={() => setCommandPaletteOpen(false)} />
       <ExportDialog open={exportOpen} onClose={() => setExportOpen(false)} />
       <ImageConfigDialog open={imageConfigOpen} onClose={() => setImageConfigOpen(false)} />
-      <SelectionSearchMenu />
+      <EditorContextMenu />
       <FolderSearch open={folderSearch.open} initialMode={folderSearch.mode} onClose={() => setFolderSearch({ ...folderSearch, open: false })} />
       {(updateInfo || updateError) && (
         <div

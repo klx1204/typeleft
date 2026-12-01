@@ -7,7 +7,7 @@ import CodeMirror6 from '../src/components/CodeMirror6';
 import Sidebar from '../src/components/Sidebar';
 import ExportDialog from '../src/components/ExportDialog';
 import SettingsPage from '../src/components/SettingsPage';
-import SelectionSearchMenu from '../src/components/SelectionSearchMenu';
+import EditorContextMenu from '../src/components/EditorContextMenu';
 import FolderSearch from '../src/components/FolderSearch';
 import ImageManager from '../src/components/ImageManager';
 import PrintDialog from '../src/components/PrintDialog';
@@ -218,7 +218,7 @@ const Harness: React.FC = () => {
           onClose={() => {}}
         />
       )}
-      <SelectionSearchMenu />
+      <EditorContextMenu />
       {folderSearchMode && <FolderSearch open initialMode="content" onClose={() => {}} />}
       <div id="cm6-test" style={{ marginTop: onlyCm6 ? 24 : 80, borderTop: onlyCm6 ? 'none' : '2px solid #444' }}>
         <CodeMirror6
@@ -629,6 +629,32 @@ if (searchMenuMode) {
       bubbles: true, cancelable: true,
       clientX: Math.round(r.left + 30), clientY: Math.round(r.top + 10),
     }));
+    setTimeout(() => {
+      const menu = document.querySelector('.tl-context-menu');
+      const text = menu?.textContent || '';
+      check('context menu opens', !!menu);
+      check('context menu has clipboard items',
+        ['Cut', 'Copy', 'Paste', 'Select All'].every(item => text.includes(item)), text.slice(0, 80));
+      check('context menu has format and insert',
+        text.includes('Format') && text.includes('Insert'));
+      check('context menu searches the selection', text.includes('Search the Web'));
+
+      const cm = document.querySelector('#cm6-test .cm-content') as HTMLElement | null;
+      if (cm) {
+        const cr = cm.getBoundingClientRect();
+        cm.dispatchEvent(new MouseEvent('contextmenu', {
+          bubbles: true, cancelable: true,
+          clientX: Math.round(cr.left + 20), clientY: Math.round(cr.top + 10),
+        }));
+      }
+      setTimeout(() => {
+        const sourceMenu = document.querySelector('.tl-context-menu');
+        const sourceText = sourceMenu?.textContent || '';
+        check('context menu opens in source mode', !!sourceMenu);
+        check('source context menu has clipboard items',
+          ['Undo', 'Redo', 'Cut', 'Copy', 'Paste', 'Select All'].every(item => sourceText.includes(item)));
+      }, 150);
+    }, 200);
   }, 2200);
 }
 

@@ -1554,5 +1554,53 @@
   "Open PDF after export": {
     "en": "Open PDF after export",
     "zh": "导出后打开 PDF"
+  },
+  "Copy as Markdown": {
+    "en": "Copy as Markdown",
+    "zh": "复制为 Markdown"
+  },
+  "Open Link": {
+    "en": "Open Link",
+    "zh": "打开链接"
+  },
+  "Copy Link": {
+    "en": "Copy Link",
+    "zh": "复制链接"
+  },
+  "Edit Link": {
+    "en": "Edit Link",
+    "zh": "编辑链接"
+  },
+  "Insert": {
+    "en": "Insert",
+    "zh": "插入"
+  },
+  "Open Image": {
+    "en": "Open Image",
+    "zh": "打开图片"
+  },
+  "Copy Image Path": {
+    "en": "Copy Image Path",
+    "zh": "复制图片路径"
+  },
+  "Add Row Above": {
+    "en": "Add Row Above",
+    "zh": "在上方插入行"
+  },
+  "Add Row Below": {
+    "en": "Add Row Below",
+    "zh": "在下方插入行"
+  },
+  "Add Column Left": {
+    "en": "Add Column Left",
+    "zh": "在左侧插入列"
+  },
+  "Add Column Right": {
+    "en": "Add Column Right",
+    "zh": "在右侧插入列"
+  },
+  "Paste as Plain Text": {
+    "en": "Paste as Plain Text",
+    "zh": "粘贴为纯文本"
   }
 }

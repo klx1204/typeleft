@@ -246,41 +246,59 @@ fn get_string_resources(app: tauri::AppHandle, names: Vec<String>) -> HashMap<St
     }).collect()
 }
 
+/// Linux/X11 hosts clipboard contents inside the process that last wrote them.
+/// Creating a `Clipboard` per call and dropping it right after `set_*` destroys
+/// the X11 selection window before XWayland / the clipboard manager can fetch
+/// the data, so copies silently disappear. Keep one handle alive for the
+/// lifetime of the app on Linux. macOS (NSPasteboard) and Windows (open/close
+/// per operation) do not need this and keep their create-per-call path.
+#[cfg(target_os = "linux")]
+fn with_clipboard<R>(f: impl FnOnce(&mut arboard::Clipboard) -> R) -> Option<R> {
+    static CLIPBOARD: OnceLock<Mutex<Option<arboard::Clipboard>>> = OnceLock::new();
+
+    let slot = CLIPBOARD.get_or_init(|| Mutex::new(None));
+    let mut guard = slot.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    if guard.is_none() {
+        *guard = arboard::Clipboard::new().ok();
+    }
+    guard.as_mut().map(f)
+}
+
+#[cfg(not(target_os = "linux"))]
+fn with_clipboard<R>(f: impl FnOnce(&mut arboard::Clipboard) -> R) -> Option<R> {
+    arboard::Clipboard::new().ok().map(|mut ctx| f(&mut ctx))
+}
+
 #[tauri::command]
 fn set_clipboard(r#type: String, data: serde_json::Value) -> bool {
     let text = match &data {
         serde_json::Value::String(s) => s.clone(),
         _ => return false,
     };
-    match arboard::Clipboard::new() {
-        Ok(mut ctx) => {
-            if r#type == "text/html" {
-                let _ = ctx.set().html(text, None);
-            } else {
-                let _ = ctx.set_text(text);
-            }
-            true
+    with_clipboard(|ctx| {
+        if r#type == "text/html" {
+            let _ = ctx.set().html(text, None);
+        } else {
+            let _ = ctx.set_text(text);
         }
-        Err(_) => false,
-    }
+        true
+    })
+    .unwrap_or(false)
 }
 
 #[tauri::command]
 fn set_clipboard_rich(text: String, html: String) -> bool {
-    match arboard::Clipboard::new() {
-        Ok(mut ctx) => ctx.set().html(html, Some(text)).is_ok(),
-        Err(_) => false,
-    }
+    with_clipboard(|ctx| ctx.set().html(html, Some(text)).is_ok()).unwrap_or(false)
 }
 
 #[tauri::command]
 fn get_clipboard_html() -> Option<String> {
-    arboard::Clipboard::new().ok().and_then(|mut ctx| ctx.get().html().ok())
+    with_clipboard(|ctx| ctx.get().html().ok()).flatten()
 }
 
 #[tauri::command]
 fn get_clipboard_text() -> Option<String> {
-    arboard::Clipboard::new().ok().and_then(|mut ctx| ctx.get_text().ok())
+    with_clipboard(|ctx| ctx.get_text().ok()).flatten()
 }
 
 fn detect_image_type(bytes: &[u8]) -> &'static str {
@@ -522,21 +540,22 @@ fn copy_image(source_path: String, dest_dir: String) -> Result<String, String> {
 
 #[tauri::command]
 fn get_clipboard_image() -> Option<String> {
-    let mut ctx = arboard::Clipboard::new().ok()?;
-    let img = ctx.get_image().ok()?;
-    let w = img.width as u32;
-    let h = img.height as u32;
-    let rgba = img.bytes.as_ref();
-    let mut png_data = Vec::new();
-    {
-        let mut encoder = png::Encoder::new(&mut png_data, w, h);
-        encoder.set_color(png::ColorType::Rgba);
-        encoder.set_depth(png::BitDepth::Eight);
-        let mut writer = encoder.write_header().ok()?;
-        writer.write_image_data(rgba).ok()?;
-    }
-    use base64::Engine;
-    Some(base64::engine::general_purpose::STANDARD.encode(&png_data))
+    with_clipboard(|ctx| {
+        let img = ctx.get_image().ok()?;
+        let w = img.width as u32;
+        let h = img.height as u32;
+        let mut png_data = Vec::new();
+        {
+            let mut encoder = png::Encoder::new(&mut png_data, w, h);
+            encoder.set_color(png::ColorType::Rgba);
+            encoder.set_depth(png::BitDepth::Eight);
+            let mut writer = encoder.write_header().ok()?;
+            writer.write_image_data(img.bytes.as_ref()).ok()?;
+        }
+        use base64::Engine;
+        Some(base64::engine::general_purpose::STANDARD.encode(&png_data))
+    })
+    .flatten()
 }
 
 #[tauri::command]

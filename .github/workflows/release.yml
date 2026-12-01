@@ -102,6 +102,9 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           # Ad-hoc signing on macOS so the bundle is not reported as damaged.
           APPLE_SIGNING_IDENTITY: ${{ startsWith(matrix.platform, 'macos') && '-' || '' }}
+          # The arm64 runner has no FUSE; linuxdeploy and its AppImage plugin
+          # are AppImages themselves, so let them extract and run instead.
+          APPIMAGE_EXTRACT_AND_RUN: '1'
         with:
           tauriScript: npx tauri
           releaseId: ${{ needs.create-release.outputs.release_id }}
